@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Document Privacy Masker</title>
+    <style>
+      :root {
+        --bg-1: #f4f7f6;
+        --bg-2: #d9e8e2;
+        --text: #1b2521;
+        --surface: #ffffffee;
+        --accent: #0e8a68;
+        --accent-2: #085f4a;
+        --border: #bdd3ca;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        font-family: "Segoe UI", "Trebuchet MS", sans-serif;
+        color: var(--text);
+        background:
+          radial-gradient(circle at 10% 20%, #ffffff 0, transparent 32%),
+          radial-gradient(circle at 90% 0%, #c8ded6 0, transparent 40%),
+          linear-gradient(130deg, var(--bg-1), var(--bg-2));
+        display: grid;
+        place-items: center;
+        padding: 24px;
+      }
+
+      .card {
+        width: min(920px, 100%);
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 18px;
+        box-shadow: 0 16px 50px rgba(8, 56, 43, 0.12);
+        overflow: hidden;
+        animation: rise 500ms ease;
+      }
+
+      @keyframes rise {
+        from {
+          opacity: 0;
+          transform: translateY(18px);
+        }
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      .head {
+        padding: 24px;
+        background: linear-gradient(120deg, #eff8f4, #d9efe5);
+        border-bottom: 1px solid var(--border);
+      }
+
+      h1 {
+        margin: 0;
+        font-size: clamp(1.5rem, 2.8vw, 2rem);
+        letter-spacing: 0.4px;
+      }
+
+      .subtitle {
+        margin-top: 8px;
+        opacity: 0.82;
+      }
+
+      form {
+        padding: 24px;
+        display: grid;
+        gap: 12px;
+      }
+
+      .uploader {
+        border: 2px dashed var(--border);
+        background: #f9fffc;
+        border-radius: 14px;
+        padding: 18px;
+      }
+
+      .debug-toggle {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 0.95rem;
+      }
+
+      input[type="file"] {
+        width: 100%;
+        font-size: 0.95rem;
+      }
+
+      button {
+        border: none;
+        background: linear-gradient(135deg, var(--accent), var(--accent-2));
+        color: #fff;
+        padding: 12px 18px;
+        border-radius: 10px;
+        font-weight: 600;
+        width: fit-content;
+        cursor: pointer;
+        transition:
+          transform 180ms ease,
+          opacity 180ms ease;
+      }
+
+      button:hover {
+        opacity: 0.95;
+        transform: translateY(-2px);
+      }
+
+      .result {
+        border-top: 1px solid var(--border);
+        padding: 24px;
+        display: grid;
+        gap: 12px;
+      }
+
+      .meta {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+      }
+
+      .pill {
+        border: 1px solid var(--border);
+        border-radius: 999px;
+        padding: 6px 10px;
+        background: #f2fbf7;
+        font-size: 0.9rem;
+      }
+
+      .image-wrap {
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        background: #fff;
+        padding: 10px;
+        overflow: auto;
+      }
+
+      .image-wrap img {
+        max-width: 100%;
+        height: auto;
+        display: block;
+      }
+
+      .token-table-wrap {
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        overflow: auto;
+      }
+
+      table {
+        width: 100%;
+        border-collapse: collapse;
+        background: #fff;
+      }
+
+      th,
+      td {
+        padding: 8px 10px;
+        border-bottom: 1px solid #e7efeb;
+        text-align: left;
+        font-size: 0.9rem;
+      }
+
+      th {
+        background: #f5fbf8;
+        position: sticky;
+        top: 0;
+      }
+
+      .api-note {
+        padding: 0 24px 24px;
+        opacity: 0.75;
+        font-size: 0.92rem;
+      }
+    </style>
+  </head>
+  <body>
+    <main class="card">
+      <section class="head">
+        <h1>Document Privacy Masker</h1>
+        <p class="subtitle">
+          Upload a document image, auto-deskew it, detect sensitive text, and
+          return a masked image.
+        </p>
+      </section>
+
+      <form action="/process" method="post" enctype="multipart/form-data">
+        <div class="uploader">
+          <input
+            type="file"
+            name="file"
+            accept="image/png,image/jpeg,image/bmp,image/webp"
+            required
+          />
+        </div>
+        <label class="debug-toggle">
+          <input
+            type="checkbox"
+            name="debug"
+            value="true"
+            {%
+            if
+            debug_enabled
+            %}checked{%
+            endif
+            %}
+          />
+          Enable debug mode (show OCR boxes and recognized text)
+        </label>
+        <button type="submit">Process Image</button>
+      </form>
+
+      {% if result_image %}
+      <section class="result">
+        <h2>Result</h2>
+        <div class="meta">
+          <span class="pill">File: {{ filename }}</span>
+          <span class="pill"
+            >Masked regions: {{ metadata.masked_regions }}</span
+          >
+          <span class="pill"
+            >Deskew applied: {{ metadata.deskew_applied }}</span
+          >
+          <span class="pill"
+            >Rules: {{ metadata.matched_rules | join(', ') if
+            metadata.matched_rules else 'none' }}</span
+          >
+        </div>
+        <div class="image-wrap">
+          <img
+            alt="Masked output"
+            src="data:image/png;base64,{{ result_image }}"
+          />
+        </div>
+
+        {% if debug and debug.overlay_image %}
+        <h3>Debug OCR View</h3>
+        <div class="meta">
+          <span class="pill">OCR tokens: {{ debug.token_count }}</span>
+          <span class="pill"
+            >Masked boxes: {{ debug.masked_boxes | length }}</span
+          >
+        </div>
+        <div class="image-wrap">
+          <img
+            alt="OCR overlay"
+            src="data:image/png;base64,{{ debug.overlay_image }}"
+          />
+        </div>
+        <div class="token-table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Text</th>
+                <th>Confidence</th>
+                <th>Left</th>
+                <th>Top</th>
+                <th>Width</th>
+                <th>Height</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for token in debug.tokens %}
+              <tr>
+                <td>{{ token.text }}</td>
+                <td>{{ token.conf }}</td>
+                <td>{{ token.left }}</td>
+                <td>{{ token.top }}</td>
+                <td>{{ token.width }}</td>
+                <td>{{ token.height }}</td>
+              </tr>
+              {% endfor %} {% if not debug.tokens %}
+              <tr>
+                <td colspan="6">No OCR tokens detected on this image.</td>
+              </tr>
+              {% endif %}
+            </tbody>
+          </table>
+        </div>
+        {% endif %}
+      </section>
+      {% endif %}
+
+      <p class="api-note">
+        API endpoint: POST /api/process with multipart field "file". The
+        response is image/png with metadata in response headers.
+      </p>
+    </main>
+  </body>
+</html>
